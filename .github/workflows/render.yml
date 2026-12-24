@@ -1,1 +1,46 @@
+name: Renderizar vídeo
 
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Instalar dependências Python
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install edge-tts playwright
+
+      - name: Instalar Chromium e dependências do sistema
+        run: python -m playwright install --with-deps chromium
+
+      - name: Renderizar vídeo
+        run: python video.py
+
+      - name: Enviar vídeo como Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: saida_final
+          path: saida_final.mp4
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
