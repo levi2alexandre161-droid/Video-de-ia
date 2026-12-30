@@ -3,14 +3,17 @@
 import json
 from pathlib import Path
 import subprocess as sp
+import sys
 import numpy as np
 
 from montagem import prepare
 
-voice, marks, original, real = prepare()
+polido = "--polido" in sys.argv
+voice, marks, original, real = prepare(polido)
 frames = len(voice) // 800
 cut = float(np.interp(72, original, real))
-file = "saida/oficial/hora_do_silencio_p1.mp4"
+version = "polido" if polido else "oficial"
+file = f"saida/{version}/hora_do_silencio_p1.mp4"
 data = json.loads(
     sp.check_output(["ffprobe", "-v", "error", "-show_streams", "-of", "json", file])
 )

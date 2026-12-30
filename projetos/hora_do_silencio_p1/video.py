@@ -1,4 +1,5 @@
-import json, os, subprocess as sp
+import os, subprocess as sp, sys
+from math import ceil
 from pathlib import Path
 import numpy as np
 from cenas.planos import draw
@@ -6,11 +7,13 @@ from cenas.planos import draw
 os.chdir(Path(__file__).parent)
 from montagem import prepare
 
-voice, marks, original, real = prepare()
+polido = "--polido" in sys.argv
+voice, marks, original, real = prepare(polido)
 frames = len(voice) // 800
 name = "hora_do_silencio_p1"
-out = Path("saida/oficial")
+out = Path("saida/polido" if polido else "saida/oficial")
 out.mkdir(exist_ok=True, parents=True)
+mix_file = out / "mix.wav"
 
 
 def sound():
@@ -40,12 +43,40 @@ def sound():
     for t in np.arange(61, 72, 0.69):
         effect(t, 64, 18, 0.105)
         effect(t + 0.16, 51, 22, 0.074)
-    effect(72, 76, 17, 0.46, 0.61)
+    if polido:
+        time = np.arange(len(mix)) / rate
+        start = np.interp(67.6, original, real)
+        bw = ceil(np.interp(72, original, real) * 60) / 60
+        # Ruído grave sem tom definido para a ambiência de suspense.
+        nodes = np.arange(0, len(voice) + 1200, 1200)
+        rumble = np.interp(time * rate, nodes, rng.uniform(-1, 1, len(nodes)))
+        fade = np.clip(time / 0.6, 0, 1) * np.clip((time[-1] - time) / 0.4, 0, 1)
+        mix += rumble * fade * 0.012
+        rain = rng.uniform(-1, 1, len(mix))
+        rain = np.convolve(rain, [0.25, 0.5, 0.25], mode="same")
+        mix += rain * fade * 0.014 * np.clip((time - start) / 0.55, 0, 1)
+        sweep = np.clip((time - start) / 0.9, 0, 1) * np.exp(
+            -np.maximum(0, time - start) / 1.1
+        )
+        mix += rain * sweep * 0.04
+        hit_time = time - bw
+        hit = (hit_time >= 0) & (hit_time < 0.20)
+        u = hit_time[hit]
+        mix[hit] += (
+            0.31
+            * np.exp(-32 * u)
+            * (
+                np.sin(2 * np.pi * (57 * u + 0.45 * (1 - np.exp(-48 * u))))
+                + 0.28 * rain[hit] * np.exp(-65 * u)
+            )
+        )
+    else:
+        effect(72, 76, 17, 0.46, 0.61)
     effect(75.6, 41, 0.95, 0.09)
-    # Atenuação de até 3 dB, suavizada em torno de cada sílaba.
     rms = np.sqrt(np.mean(voice.reshape(-1, 800) ** 2, axis=1))
     env = np.convolve(np.minimum(rms / 0.035, 1), np.ones(9) / 9, mode="same")
-    mix *= 1 - 0.29 * np.interp(np.arange(len(mix)), np.arange(frames) * 800, env)
+    depth = 0.65 if polido else 0.29
+    mix *= 1 - depth * np.interp(np.arange(len(mix)), np.arange(frames) * 800, env)
     mix += voice
     sp.run(
         [
@@ -63,7 +94,7 @@ def sound():
             "alimiter=limit=0.94:latency=1,volume=-3dB",
             "-ar",
             "48000",
-            "saida/oficial/mix.wav",
+            str(mix_file),
         ],
         input=mix.tobytes(),
         check=True,
@@ -88,7 +119,7 @@ if __name__ == "__main__":
         "-i",
         "-",
         "-i",
-        "saida/oficial/mix.wav",
+        str(mix_file),
         "-c:v",
         "libx264",
         "-preset",
@@ -112,7 +143,9 @@ if __name__ == "__main__":
             if frame % 600 == 0:
                 print(frame, flush=True)
             t = frame / 60
-            surface = draw(float(np.interp(t, real, original)), marks, t)
+            surface = draw(
+                float(np.interp(t, real, original)), marks, t, safe_zone=polido
+            )
             proc.stdin.write(surface.get_data())
         proc.stdin.close()
         if proc.wait():

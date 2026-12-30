@@ -24,3 +24,9 @@ Os cinco arquivos em `audio/` entram em ordem numérica. A montagem usa a veloci
 
 A renderização oficial usa apenas os MP3 locais. Os arquivos históricos voz.flac, marcas.json e voz.py não participam desta versão.
 
+## Versão polida
+
+Use `python video.py --polido` e `python validar.py --polido`. O MP4 e a mixagem ficam em `saida/polido/`.
+
+O modo polido encurta as pausas registradas em `montagem.py` e recalcula os tempos com os mesmos cinco MP3. Mantém a velocidade original da voz. A ambiência grave, a chuva, o som da aproximação do carro e o impacto curto do corte são gerados na mixagem. O volume dos efeitos baixa automaticamente durante a fala.
+

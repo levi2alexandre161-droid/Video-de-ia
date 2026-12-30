@@ -124,7 +124,7 @@ def door(t):
             box(-120, -24 + 20 * j, 59, 24, skin, 11, 3)
 
 
-def draw(t, marks, narration_time=None):
+def draw(t, marks, narration_time=None, safe_zone=False):
     surface = ca.ImageSurface(ca.FORMAT_RGB24, 1080, 1920)
     c = arte.c = ca.Context(surface)
     arte.t = t
@@ -282,7 +282,22 @@ def draw(t, marks, narration_time=None):
             n = (len(words) + 2) // 3
             k = min(n - 1, int(n * (t - start) / (end - start)))
             phrase = " ".join(words[k * 3 : k * 3 + 3]).strip(" —")
-            label(phrase, 270, 687, 44, yellow if k % 2 == 0 else white, 10, 464)
+            label(
+                phrase,
+                245 if safe_zone else 270,
+                655 if safe_zone else 687,
+                44,
+                yellow if k % 2 == 0 else white,
+                10,
+                362 if safe_zone else 464,
+            )
             break
-    label("@seriesanimadas.br", 270, 847, 17, white, 4)
+    label(
+        "@seriesanimadas.br",
+        245 if safe_zone else 270,
+        237 if safe_zone else 847,
+        17,
+        white,
+        4,
+    )
     return surface
