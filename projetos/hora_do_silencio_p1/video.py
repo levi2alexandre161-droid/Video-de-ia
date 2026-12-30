@@ -4,26 +4,22 @@ import numpy as np
 from cenas.planos import draw
 
 os.chdir(Path(__file__).parent)
-marks = json.loads(Path("marcas.json").read_text())
+from montagem import prepare
+
+voice, marks, original, real = prepare()
+frames = len(voice) // 800
 name = "hora_do_silencio_p1"
-out = Path("saida")
-out.mkdir(exist_ok=True)
+out = Path("saida/oficial")
+out.mkdir(exist_ok=True, parents=True)
 
 
 def sound():
-    rate = 24000
-    voice = np.frombuffer(
-        sp.check_output(
-            ["ffmpeg", "-v", "error", "-i", "voz.flac", "-f", "f32le", "-"]
-        ),
-        "<f4",
-    )
-    assert len(voice) == 85 * rate
-    mix = voice.copy()
+    rate = 48000
+    mix = np.zeros_like(voice)
     rng = np.random.default_rng(18)
 
     def effect(at, hz, decay, level, noise=0):
-        start = int(rate * at)
+        start = round(rate * np.interp(at, original, real))
         a = mix[start : start + rate * 3]
         u = np.arange(len(a)) / rate
         a += (
@@ -46,6 +42,11 @@ def sound():
         effect(t + 0.16, 51, 22, 0.074)
     effect(72, 76, 17, 0.46, 0.61)
     effect(75.6, 41, 0.95, 0.09)
+    # Atenuação de até 3 dB, suavizada em torno de cada sílaba.
+    rms = np.sqrt(np.mean(voice.reshape(-1, 800) ** 2, axis=1))
+    env = np.convolve(np.minimum(rms / 0.035, 1), np.ones(9) / 9, mode="same")
+    mix *= 1 - 0.29 * np.interp(np.arange(len(mix)), np.arange(frames) * 800, env)
+    mix += voice
     sp.run(
         [
             "ffmpeg",
@@ -62,7 +63,7 @@ def sound():
             "alimiter=limit=0.94:latency=1,volume=-3dB",
             "-ar",
             "48000",
-            "saida/mix.wav",
+            "saida/oficial/mix.wav",
         ],
         input=mix.tobytes(),
         check=True,
@@ -87,7 +88,7 @@ if __name__ == "__main__":
         "-i",
         "-",
         "-i",
-        "saida/mix.wav",
+        "saida/oficial/mix.wav",
         "-c:v",
         "libx264",
         "-preset",
@@ -107,10 +108,11 @@ if __name__ == "__main__":
         str(out / (name + ".mp4")),
     ]
     with sp.Popen(cmd, stdin=sp.PIPE) as proc:
-        for frame in range(5100):
+        for frame in range(frames):
             if frame % 600 == 0:
                 print(frame, flush=True)
-            surface = draw(frame / 60, marks)
+            t = frame / 60
+            surface = draw(float(np.interp(t, real, original)), marks, t)
             proc.stdin.write(surface.get_data())
         proc.stdin.close()
         if proc.wait():

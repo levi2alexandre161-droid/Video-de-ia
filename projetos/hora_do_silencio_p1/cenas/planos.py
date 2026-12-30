@@ -124,7 +124,7 @@ def door(t):
             box(-120, -24 + 20 * j, 59, 24, skin, 11, 3)
 
 
-def draw(t, marks):
+def draw(t, marks, narration_time=None):
     surface = ca.ImageSurface(ca.FORMAT_RGB24, 1080, 1920)
     c = arte.c = ca.Context(surface)
     arte.t = t
@@ -264,8 +264,6 @@ def draw(t, marks):
                     (-115, 8, 105, 0, 124, 80),
                     (139, 500),
                 )
-            if j == 27:
-                label("PARTE 2", 270, 254, 66, white, 11)
         for k in range(19):
             oval(
                 (k * 137 + 17 * t) % 620 - 40,
@@ -276,8 +274,10 @@ def draw(t, marks):
                 0,
                 0.38,
             )
+    if narration_time is not None:
+        t = narration_time
     for start, end, text in marks:
-        if start <= t < end + 0.1:
+        if start <= t < end:
             words = text.split()
             n = (len(words) + 2) // 3
             k = min(n - 1, int(n * (t - start) / (end - start)))
